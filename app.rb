@@ -8,7 +8,7 @@ class WordGuesserApp < Sinatra::Base
   register Sinatra::Flash
 
   # Simplest: turn off host authorization entirely to avoid surprise 403/404 in prod.
-  disable :host_authorization
+  set :host_authorization, { permitted_hosts: ['.herokuapp.com', 'localhost', '127.0.0.1'] }
 
   # Ensure views path works in Heroku and locally
   set :views, File.expand_path('views', __dir__)
