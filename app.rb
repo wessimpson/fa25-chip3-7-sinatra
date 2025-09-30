@@ -7,12 +7,17 @@ class WordGuesserApp < Sinatra::Base
   enable :sessions
   register Sinatra::Flash
 
-  # Heroku hostnames must be allowed. You can also just disable this.
-  # disable :host_authorization
-  set :host_authorization, { permitted_hosts: ['.herokuapp.com', 'localhost', '127.0.0.1'] }
+  # Simplest: turn off host authorization entirely to avoid surprise 403/404 in prod.
+  disable :host_authorization
 
-  # Make sure Sinatra can find your views in all environments
+  # Ensure views path works in Heroku and locally
   set :views, File.expand_path('views', __dir__)
+
+  # Boot log so we know THIS app actually loaded
+  configure do
+    $stdout.sync = true
+    puts "[boot] WordGuesserApp loaded (env=#{ENV['RACK_ENV'] || 'development'})"
+  end
 
   before do
     @game = session[:game] || WordGuesserGame.new('')
@@ -26,22 +31,17 @@ class WordGuesserApp < Sinatra::Base
     redirect '/new'
   end
 
+  # The route you’re hitting
   get '/new' do
     erb :new
   end
 
   post '/create' do
-    # NOTE: don't change next line - it's needed by autograder!
     word = params[:word] || WordGuesserGame.get_random_word
-    # NOTE: don't change previous line - it's needed by autograder!
-
     @game = WordGuesserGame.new(word)
     redirect '/show'
   end
 
-  # Use WordGuesserGame#guess.
-  # If repeat -> flash "You have already used that letter."
-  # If invalid -> flash "Invalid guess."
   post '/guess' do
     begin
       accepted = @game.guess(params[:guess].to_s)
@@ -52,7 +52,6 @@ class WordGuesserApp < Sinatra::Base
     redirect '/show'
   end
 
-  # After each guess, decide to play/win/lose
   get '/show' do
     case @game.check_win_or_lose
     when :win  then redirect '/win'
@@ -62,11 +61,18 @@ class WordGuesserApp < Sinatra::Base
     end
   end
 
-  get '/win' do
-    erb :win
+  get '/win'  { erb :win }
+  get '/lose' { erb :lose }
+
+  # --- TEMP DEBUG HELPERS (remove later) ---
+  get '/healthz' do
+    content_type 'text/plain'
+    "OK WordGuesserApp"
   end
 
-  get '/lose' do
-    erb :lose
-  end
-end
+  get '/routes' do
+    content_type 'text/plain'
+    # dump registered routes for quick sanity check
+    WordGuesserApp.routes.map { |verb, arr|
+      arr.map { |r| "#{verb} #{r[0].inspect}" }
+    }.fl
